@@ -127,7 +127,7 @@ def _tune_with_optuna(
                 lambda_weight=lam,
                 kl_weight=1.0,
             )
-            trainer = EvidentialTrainer(method, n_classes=n_classes, cfg=ev_cfg, seed=0, device=device)
+            trainer = EvidentialTrainer(method, num_classes=n_classes, cfg=ev_cfg, seed=0, device=device)
             trainer.fit(train_views, train_y, val_tune_views, val_tune_y)
             val_nll = float(trainer.history["best_val_nll"][0])
         else:
