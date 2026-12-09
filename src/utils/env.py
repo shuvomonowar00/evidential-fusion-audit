@@ -43,7 +43,8 @@ def detect_environment(requested_mode: str = "auto") -> str:
 def find_exp_root(start: Path | None = None) -> Path:
     """Locate experimentation/ root containing configs/datasets.yaml."""
     cwd = (start or Path.cwd()).resolve()
-    for candidate in [cwd, cwd / "experimentation", cwd.parent, cwd.parent / "experimentation"]:
+    module_root = Path(__file__).resolve().parents[2]
+    for candidate in [cwd, cwd / "experimentation", cwd.parent, cwd.parent / "experimentation", module_root]:
         if (candidate / "configs" / "datasets.yaml").exists():
             return candidate.resolve()
     raise FileNotFoundError(
