@@ -212,15 +212,15 @@ class DBFNet(nn.Module):
         probs = (ev_tensor + 1.0) / strengths
         unc = float(self.num_classes) / strengths  # (B, V, 1)
 
-        discount = torch.ones((ev_tensor.shape[0], self.num_views), device=ev_tensor.device, dtype=ev_tensor.dtype)
+        discounts = []
         for i in range(self.num_views):
             cp = torch.abs(probs[:, i : i + 1, :] - probs).sum(dim=-1) / 2.0
             cc = ((1.0 - unc[:, i : i + 1, :]) * (1.0 - unc)).squeeze(-1)
             dc = cp * cc
             agreement = torch.prod((1.0 - (dc + 1e-6).clamp(max=1.0 - 1e-6) ** self.flambda) ** (1.0 / self.flambda), dim=1)
-            discount[:, i] = discount[:, i] * agreement
+            discounts.append(agreement)
 
-        disc_col = discount.unsqueeze(-1)
+        disc_col = torch.stack(discounts, dim=1).unsqueeze(-1)
         belief_disc = belief * disc_col
         unc_disc = unc * disc_col + 1.0 - disc_col
         ev_disc = float(self.num_classes) * belief_disc / (unc_disc + 1e-6)
