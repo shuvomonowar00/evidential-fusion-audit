@@ -90,7 +90,8 @@
 
 - [ ] **P4.1 — Run `DS5` (HMDB51) + `Probe 4` (`25%/50%/100%` on `DS1, DS5`) on T4 GPU** *(Owner: Shuvodwip)*
 - [/] **P4.2 — Run `DS6` (CUB-10), `DS7` (Animal), & `DS9` (`LUMA` ID + `3,859` OOD) on T4 GPU** *(Owner: Shuvo)*
-  - `run_dataset.py` & `run_luma_ood.py` implemented and wired into `05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb` (`--help` verified); pending Kaggle T4 run (`SMOKE_TEST = True` on `DS6` first).
+  - **`DS6` (`CUB-10`) COMPLETE:** Full `50`-trial Optuna + `9`-run execution finished on Kaggle T4 (`22.63 min`, `3,510` `.npz` + `3,518` `.json` files, commit `712e9e4`); `test_phase2_and_phase5.py` `8/8` PASS on T4 GPU.
+  - **Pending:** `DS7` (`Animal`) & `DS9` (`LUMA` ID + `3,859` OOD) Kaggle T4 runs.
   - *(Note: Once `DS5` & `DS6` finish, the `>= 6`-dataset statistical fallback $p_{\min}=0.03125 < 0.05$ is secured; note `DS6` `val_cal = 60` sample variance.)*
 - [ ] **P4.3 — Run `DS8` (NUS-WIDE-OBJECT) on T4 GPU** *(Owner: Tamim)*
 - [ ] **P4.4 — Full `9`-Dataset Run-Log Completeness Check** *(Owner: All)*
