@@ -1,0 +1,13 @@
+# Keep heavy raw datasets, frozen embeddings, and per-sample .npz arrays out of Git
+# (Store raw datasets + .npz archives in the shared Private Kaggle Dataset / Drive)
+data_raw/
+*.mat
+*.wav
+*.pt
+*.pth
+*.ckpt
+results/raw_logs/**/*.npz
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store

@@ -1,0 +1,144 @@
+# Verified DS1-DS8 Main Benchmarks + DS9 (LUMA) External Validity + DS10-DS11 Backups
+# Grounded strictly in dataset_selection/Selected_Datasets_Shortlist.md
+
+splits:
+  train_ratio: 0.60
+  val_tune_ratio: 0.10     # Optuna tuning + temperature scaling (B1, B1-PV, B2-Concat)
+  val_cal_ratio: 0.10      # Untouched split reserved for B4 split-conformal calibration
+  test_ratio: 0.20
+  split_seeds: [42, 123, 999]
+  train_seeds: [0, 1, 2]
+
+main_datasets:
+  DS1:
+    name: "UCI Multiple Features (Handwritten)"
+    owner: "Tamim"
+    batch: 1
+    samples: 2000
+    classes: 10
+    views: 6
+    view_dims: [76, 216, 64, 240, 47, 6]
+    total_dim: 649
+    license: "CC BY 4.0"
+    source_url: "https://archive.ics.uci.edu/dataset/72/multiple+features"
+    probes: ["probe1", "probe2", "probe3", "probe4"]
+  DS2:
+    name: "Scene15"
+    owner: "Shuvodwip"
+    batch: 1
+    samples: 4485
+    classes: 15
+    views: 3
+    view_dims: [20, 59, 40]   # Canonical TMVC .mat (119d); verify against 605d LandUse swap in Step 0
+    total_dim: 119
+    license: "Academic Open Access"
+    source_url: "https://doi.org/10.6084/m9.figshare.7007177.v1"
+    probes: ["probe1", "probe2"]
+  DS3:
+    name: "Caltech-20 (Caltech-101 6-View Subset)"
+    owner: "Shuvodwip"
+    batch: 1
+    samples: 2386
+    classes: 20
+    views: 6
+    view_dims: [48, 40, 254, 1984, 512, 928]
+    total_dim: 3766
+    license: "CC BY 4.0"
+    source_url: "https://data.caltech.edu/records/mzrjq-6wc02"
+    probes: ["probe1", "probe2", "probe3"]
+  DS4:
+    name: "LandUse-21 (UC Merced)"
+    owner: "Tamim"
+    batch: 1
+    samples: 2100
+    classes: 21
+    views: 3
+    view_dims: [40, 512, 53]
+    total_dim: 605
+    license: "USGS Public Domain / Open Academic Research"
+    source_url: "https://huggingface.co/datasets/blanchon/UC_Merced"
+    probes: ["probe1", "probe2"]
+  DS5:
+    name: "HMDB51 (2-View Action Features)"
+    owner: "Shuvodwip"
+    batch: 2
+    samples: 6718
+    classes: 51
+    views: 2
+    view_dims: [1000, 1000]
+    total_dim: 2000
+    license: "CC BY 4.0"
+    source_url: "https://huggingface.co/datasets/Serrelab/hmdb51"
+    probes: ["probe1", "probe2", "probe4"]
+  DS6:
+    name: "CUB-200-2011 (10-Class 2-View Subset)"
+    owner: "Shuvo"
+    batch: 2
+    samples: 600
+    classes: 10
+    views: 2
+    view_dims: [1024, 300]
+    total_dim: 1324
+    license: "Academic Research / CaltechDATA Open Access"
+    source_url: "https://data.caltech.edu/records/65de6-vp158"
+    notes: "val_cal (10%) = 60 samples; note finite-sample conformal quantile variance."
+    probes: ["probe1", "probe2"]
+  DS7:
+    name: "Animal (AwA2 2-View Stratified Frozen Subset)"
+    owner: "Shuvo"
+    batch: 2
+    samples: 10158
+    classes: 50
+    views: 2
+    view_dims: [4096, 4096]
+    total_dim: 8192
+    license: "Open Academic / Public Licenses (AwA2)"
+    source_url: "https://cvml.ista.ac.at/AwA2/"
+    notes: "Baidu AwA1 Animal.mat inaccessible; extracted stratified N=10158 (seed=42) frozen AlexNet fc7 (4096d) + VGG19 fc7 (4096d) from AwA2 per team2_execution_setup.md."
+    probes: ["probe1", "probe2"]
+  DS8:
+    name: "NUS-WIDE-OBJECT (5-View Subset)"
+    owner: "Tamim"
+    batch: 2
+    samples: 30000
+    classes: 31
+    views: 5
+    view_dims: [64, 144, 73, 128, 225]
+    total_dim: 634
+    license: "Academic Research Use (NUS-WIDE terms)"
+    source_url: "https://huggingface.co/datasets/Lxyhaha/NUS-WIDE"
+    probes: ["probe1", "probe2"]
+
+external_validity:
+  DS9:
+    name: "LUMA (Audio-Image-Text Uncertainty Benchmark)"
+    owner: "Shuvo"
+    batch: 2
+    id_samples: 25200
+    ood_samples: 3859
+    id_classes: 42
+    ood_classes: 8
+    views: 3
+    view_dims: [512, 768, 768]
+    total_dim: 2048
+    frozen_encoders: ["resnet18 (Image, 512d)", "facebook/wav2vec2-base (Audio, 768d)", "bert-base-uncased (Text, 768d)"]
+    license: "CC BY-SA 4.0"
+    source_url: "https://huggingface.co/datasets/bezirganyan/LUMA"
+    toolkit_url: "https://github.com/bezirganyan/LUMA"
+    probes: ["probe1"]
+
+backup_datasets:
+  DS10:
+    name: "CMU PIE"
+    samples: 680
+    classes: 68
+    views: 3
+    total_dim: 1472
+    source_url: "http://www.cs.cmu.edu/afs/cs/project/PIE/MultiPie/Multi-Pie/Home.html"
+  DS11:
+    name: "MSRC-v1"
+    samples: 210
+    classes: 7
+    views: 5
+    total_dim: 1622
+    source_url: "https://www.microsoft.com/en-us/research/project/image-understanding/tools/"

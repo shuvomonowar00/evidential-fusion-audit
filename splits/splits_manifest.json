@@ -1,0 +1,245 @@
+{
+  "generated_at_utc": "2026-12-08T22:03:44.018399+00:00",
+  "git_commit": "unknown",
+  "split_seeds": [
+    42,
+    123,
+    999
+  ],
+  "ratios": {
+    "train": 0.6,
+    "val_tune": 0.1,
+    "val_cal": 0.1,
+    "test": 0.2
+  },
+  "summary": {
+    "requested": 3,
+    "generated": 3,
+    "missing": 0,
+    "failed": 0
+  },
+  "datasets": [
+    {
+      "ds_id": "DS6",
+      "status": "GENERATED",
+      "split_file": "DS6_splits.npz",
+      "split_sha256": "51c865bd0f79a21aee00cda2be509fa2d0b72ff9131a7c0abfa2d299692bdf35",
+      "source_sha256": "2fa9f3f4d75070470de6aeb8e91b51e825a5f3e4135c6baf943f73054ad60174",
+      "n_samples": 600,
+      "n_classes": 10,
+      "seed_reports": [
+        {
+          "seed": 42,
+          "sizes": {
+            "train": 360,
+            "val_tune": 60,
+            "val_cal": 60,
+            "test": 120
+          },
+          "min_class_count": {
+            "train": 36,
+            "val_tune": 6,
+            "val_cal": 6,
+            "test": 12
+          },
+          "max_class_prop_deviation": {
+            "train": 0.0,
+            "val_tune": 0.0,
+            "val_cal": 0.0,
+            "test": 0.0
+          }
+        },
+        {
+          "seed": 123,
+          "sizes": {
+            "train": 360,
+            "val_tune": 60,
+            "val_cal": 60,
+            "test": 120
+          },
+          "min_class_count": {
+            "train": 36,
+            "val_tune": 6,
+            "val_cal": 6,
+            "test": 12
+          },
+          "max_class_prop_deviation": {
+            "train": 0.0,
+            "val_tune": 0.0,
+            "val_cal": 0.0,
+            "test": 0.0
+          }
+        },
+        {
+          "seed": 999,
+          "sizes": {
+            "train": 360,
+            "val_tune": 60,
+            "val_cal": 60,
+            "test": 120
+          },
+          "min_class_count": {
+            "train": 36,
+            "val_tune": 6,
+            "val_cal": 6,
+            "test": 12
+          },
+          "max_class_prop_deviation": {
+            "train": 0.0,
+            "val_tune": 0.0,
+            "val_cal": 0.0,
+            "test": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "ds_id": "DS7",
+      "status": "GENERATED",
+      "split_file": "DS7_splits.npz",
+      "split_sha256": "3548abc9859e14b6d945ced0e95b9b61a4198a585fda643f97432f0e43dc8e64",
+      "source_sha256": "4023893204e48fdc6b9574c21ac71f60d1609611ca66898496efe4db2a4a7961",
+      "n_samples": 10158,
+      "n_classes": 50,
+      "seed_reports": [
+        {
+          "seed": 42,
+          "sizes": {
+            "train": 6094,
+            "val_tune": 1016,
+            "val_cal": 1016,
+            "test": 2032
+          },
+          "min_class_count": {
+            "train": 16,
+            "val_tune": 3,
+            "val_cal": 2,
+            "test": 6
+          },
+          "max_class_prop_deviation": {
+            "train": 9.941383637703839e-05,
+            "val_tune": 0.0007912385877931818,
+            "val_cal": 0.0007920137419325825,
+            "test": 0.00039484413975719116
+          }
+        },
+        {
+          "seed": 123,
+          "sizes": {
+            "train": 6094,
+            "val_tune": 1016,
+            "val_cal": 1016,
+            "test": 2032
+          },
+          "min_class_count": {
+            "train": 16,
+            "val_tune": 3,
+            "val_cal": 3,
+            "test": 5
+          },
+          "max_class_prop_deviation": {
+            "train": 9.941383637703839e-05,
+            "val_tune": 0.0008869701240091597,
+            "val_cal": 0.0007920137419325825,
+            "test": 0.00039513482255946596
+          }
+        },
+        {
+          "seed": 999,
+          "sizes": {
+            "train": 6094,
+            "val_tune": 1016,
+            "val_cal": 1016,
+            "test": 2032
+          },
+          "min_class_count": {
+            "train": 16,
+            "val_tune": 3,
+            "val_cal": 3,
+            "test": 5
+          },
+          "max_class_prop_deviation": {
+            "train": 9.941383637703839e-05,
+            "val_tune": 0.0008869701240091597,
+            "val_cal": 0.0006943443203681031,
+            "test": 0.000303957316912469
+          }
+        }
+      ]
+    },
+    {
+      "ds_id": "DS9",
+      "status": "GENERATED",
+      "split_file": "DS9_splits.npz",
+      "split_sha256": "a0c253aea63c7f62a68a2ec71f02769a5faa9fbb9734d17f0af364cd16684124",
+      "source_sha256": "57fa76629e21c78743431c42e1888a478bf8c9fffe21d1f176af5bfae4a58675",
+      "n_samples": 25200,
+      "n_classes": 42,
+      "seed_reports": [
+        {
+          "seed": 42,
+          "sizes": {
+            "train": 15120,
+            "val_tune": 2520,
+            "val_cal": 2520,
+            "test": 5040
+          },
+          "min_class_count": {
+            "train": 360,
+            "val_tune": 60,
+            "val_cal": 60,
+            "test": 120
+          },
+          "max_class_prop_deviation": {
+            "train": 0.0,
+            "val_tune": 0.0,
+            "val_cal": 0.0,
+            "test": 0.0
+          }
+        },
+        {
+          "seed": 123,
+          "sizes": {
+            "train": 15120,
+            "val_tune": 2520,
+            "val_cal": 2520,
+            "test": 5040
+          },
+          "min_class_count": {
+            "train": 360,
+            "val_tune": 60,
+            "val_cal": 60,
+            "test": 120
+          },
+          "max_class_prop_deviation": {
+            "train": 0.0,
+            "val_tune": 0.0,
+            "val_cal": 0.0,
+            "test": 0.0
+          }
+        },
+        {
+          "seed": 999,
+          "sizes": {
+            "train": 15120,
+            "val_tune": 2520,
+            "val_cal": 2520,
+            "test": 5040
+          },
+          "min_class_count": {
+            "train": 360,
+            "val_tune": 60,
+            "val_cal": 60,
+            "test": 120
+          },
+          "max_class_prop_deviation": {
+            "train": 0.0,
+            "val_tune": 0.0,
+            "val_cal": 0.0,
+            "test": 0.0
+          }
+        }
+      ]
+    }
+  ]
+}

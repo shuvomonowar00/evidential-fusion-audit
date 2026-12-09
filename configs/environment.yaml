@@ -1,0 +1,30 @@
+# Runtime environment profiles for Kaggle (default), Google Colab, and Local execution
+# Grounded in team_work/team2_execution_setup.md
+
+default_mode: "auto"   # "auto" detects Kaggle -> Colab -> Local; or set "kaggle" | "colab" | "local"
+
+repository:
+  url: "TO_SET_BY_TEAM"   # e.g. https://github.com/<org>/<repo>.git
+  branch: "main"
+
+profiles:
+  kaggle:
+    data_dir: "/kaggle/input/team2-mv-datasets"
+    luma_dir: "/kaggle/input/team2-luma-frozen"
+    out_dir: "/kaggle/working/results"
+    work_dir: "/kaggle/working"
+    pip_install_flag: true
+  colab:
+    mount_drive: true
+    drive_root: "/content/drive/MyDrive/team2_audit"
+    data_dir: "/content/drive/MyDrive/team2_audit/data_raw"
+    luma_dir: "/content/drive/MyDrive/team2_audit/luma_frozen"
+    out_dir: "/content/drive/MyDrive/team2_audit/results"
+    work_dir: "/content"
+    pip_install_flag: true
+  local:
+    data_dir: "experimentation/data_raw"
+    luma_dir: "experimentation/data_raw/luma_frozen"
+    out_dir: "experimentation/results"
+    work_dir: "."
+    pip_install_flag: false

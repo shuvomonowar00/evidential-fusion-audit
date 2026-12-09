@@ -1,0 +1,17 @@
+# Core tabular & audit stack (PyTorch is pre-installed on Kaggle / Colab)
+# Pin exact versions after Phase 2 (DS1 pilot) passes.
+numpy
+scipy
+h5py
+scikit-learn
+pandas
+optuna
+scikit-posthocs
+pyyaml
+tqdm
+matplotlib
+
+# DS9 (LUMA) frozen feature extraction only
+transformers
+torchaudio
+torchvision

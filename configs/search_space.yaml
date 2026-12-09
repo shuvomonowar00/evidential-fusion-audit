@@ -1,0 +1,42 @@
+# Unified Equal-Budget Backbone, Tuning, and Baseline Configuration
+# Grounded in model_selection/Model_and_Training_Architecture_Plan.md & team2_execution_setup.md
+
+scaling:
+  equal_budget_arm: "StandardScaler"     # Fit strictly on 60% train split
+  authors_default_arm: "repo_published"  # Retain published normalization (train-only)
+
+training_defaults:   # Confirm in Step 2 (DS1) pilot
+  optimizer: "Adam"
+  max_epochs: 200
+  batch_size: 128
+  early_stopping_metric: "val_tune_nll"
+  early_stopping_patience: 20
+  optuna_trials: 50
+  optuna_sampler: "TPE"
+  optuna_split: 0     # Split 1 (seed 42) val_tune only
+
+search_space:
+  hidden_layers: [1, 2]
+  hidden_width: [64, 128, 256]
+  dropout: [0.0, 0.2, 0.5]
+  mcd_dropout: [0.1, 0.2, 0.5]
+  lr_log_uniform: [1.0e-4, 1.0e-2]
+  weight_decay_log_uniform: [1.0e-6, 1.0e-3]
+  evidential_lambda_range: [1.0e-3, 1.0]
+
+models:
+  evidential:
+    TMC:   {id: "A1", repo: "https://github.com/Han-Zongbo/TMC",  arms: ["defaults", "optuna50"]}
+    ETMC:  {id: "A2", repo: "https://github.com/Han-Zongbo/TMC",  arms: ["defaults", "optuna50"]}
+    RCML:  {id: "A4", repo: "https://github.com/jiajunsi/RCML",   arms: ["defaults", "optuna50"]}
+    DBF:   {id: "A8", repo: "https://github.com/bezirganyan/DBF_uncertainty", arms: ["defaults", "optuna50"]}
+    TMUR:  {id: "A14", repo: "https://github.com/YilinZhang107/TMUR", arms: ["defaults", "optuna50"]}
+  baselines_trained:
+    B1:        {mode: "per_view_ce_late_fusion_shared_T", temp_split: "val_tune"}
+    B2-Concat: {mode: "early_concat_mlp_shared_T", temp_split: "val_tune", eval_subset: ["RQ1", "RQ2_entropy", "RQ3", "RQ4"]}
+    B2-MCD:    {mode: "per_view_mc_dropout", stochastic_passes: 30}
+    B3:        {mode: "deep_ensemble_of_B1", n_members: 5, reuse_config_from: "B1"}
+  baselines_posthoc_on_B1:
+    B1-PV: {mode: "per_view_temperature", fit_split: "val_tune"}
+    B4:    {mode: "split_conformal", fit_split: "val_cal", alpha: 0.10}
+    B5:    {mode: "pairwise_disagreement_and_jsd"}

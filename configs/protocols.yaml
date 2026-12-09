@@ -1,0 +1,40 @@
+# Test-Time Conflict Injection Suite (P1-P4), Liu 2D Verification & Stage 4 Probes
+# All conflict injection is strictly confined to the 20% test split (train/val stay clean).
+
+corruption_rates: [0.10, 0.30, 0.50]
+
+protocols:
+  P1_fixed_prototype:
+    description: "Replace random view v* with first test instance of class (y + 1) mod K."
+    rates: [0.10, 0.30, 0.50]
+  P2_random_other_class:
+    description: "Replace random view v* with random test instance from any class y' != y."
+    rates: [0.10, 0.30, 0.50]
+  P3_gaussian_noise:
+    description: "Add zero-mean Gaussian noise N(0, sigma^2 I) to random view v*."
+    rates: [0.10, 0.30, 0.50]
+    sigma_grid: [0.1, 0.25, 0.5, 1.0, 2.0]
+  P4_natural_disagreement:
+    description: "Clean test instances where >=2 independent auxiliary per-view CE MLPs disagree."
+    aux_selector_seed: 100     # Strictly distinct from B1 training seeds (0, 1, 2)
+    min_qualifying_fraction: 0.05
+
+exploratory_diagnostics:
+  liu_2d_audit:
+    metrics: ["m_empty", "difBetP"]
+    aggregation_over_pairs: ["mean", "max"]
+  probe_1_evidence_scale:
+    ratio: "E[S_conflict] / E[S_clean]"
+    datasets: ["DS1", "DS2", "DS3", "DS4", "DS5", "DS6", "DS7", "DS8", "DS9"]
+  probe_2_dempster_conflict_spread:
+    summary_stats: ["median", "iqr", "p95", "max", "r_sing_1e-4"]
+    datasets: ["DS1", "DS2", "DS3", "DS4", "DS5", "DS6", "DS7", "DS8"]
+  probe_3_fusion_isolation:
+    datasets: ["DS1", "DS3"]
+    view_sweep: [2, 3, 4, 5, 6]
+    evidential_head_source: "TMC"
+    softmax_head_source: "B1"
+    rules: ["Dempster", "Averaging", "Cumulative", "Discounted", "Softmax_Mean", "Softmax_Product"]
+  probe_4_sample_size_scaling:
+    datasets: ["DS1", "DS5"]
+    train_fractions: [0.25, 0.50, 1.00]
