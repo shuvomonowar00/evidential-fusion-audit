@@ -48,17 +48,17 @@
 * **Remaining raw data & split artifacts:** `DS1–DS5`, `DS8` `.mat` files not yet staged/verified; `team2-luma-frozen` & `team2-mv-datasets` Private Kaggle Datasets pending upload/sharing.
 * **Pending code modules:** `src/models/evidential/` (`TMC, ETMC, RCML, DBF, TMUR` — implement after Phase 1 author repo inspection), `phases/phase_1..4/` & `phases/phase_6_paper_artifacts/` drivers, and Kaggle/Colab execution of `test_torch_p4_and_baselines_b1_through_b3`. No real-dataset results exist yet (`main.tex` remains planning skeleton with `\todo{}`).
 * `configs/preregistration.yaml`: `status: PENDING_MENTOR_FREEZE`; margins (`H1–H3`) and `preregistered_holm_pairs` remain `TO_FREEZE_BY_MENTOR`.
-* `configs/environment.yaml` & `notebooks/*.ipynb`: `repository.url` / `REPO_URL` remain `TO_SET_BY_TEAM`.
+* `configs/environment.yaml` & `notebooks/00..06`: `repository.url` / `REPO_URL` set to `https://github.com/shuvomonowar00/evidential-fusion-audit.git`; [`./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb`](./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb) Section 4 wired to Phase 5 scripts.
 * `requirements.txt`: versions unpinned until Step 2 (`DS1`) pilot passes.
 
 ---
 
 ## 4. Exact Current Milestone & Next Actions
-* **Current Milestone:** **Phase 0 (`P0.1`–`P0.4` — Shuvo's `DS6, DS7, DS9` Verified & Split; Pending Teammates' `DS1–DS5, DS8`, Kaggle Uploads & Mentor Freeze)** in [`./task.md`](./task.md).
+* **Current Milestone:** **Phase 0 (`P0.1`–`P0.4` — `DS6, DS7, DS9` Verified/Split; `experimentation/` Pushed to GitHub; Pending Teammates' `DS1–DS5, DS8`, Kaggle Uploads & Mentor Freeze)** in [`./task.md`](./task.md).
 * **Immediate Next Tasks:**
   1. Upload `DS9` (`luma_*`) to Kaggle **`team2-luma-frozen`**, and `CUB.mat` + `Animal.npz` (+ teammates' `DS1–DS5, DS8`) to **`team2-mv-datasets`**; run `verify_datasets.py` & `generate_splits.py` on `DS1–DS5, DS8`.
-  2. Set `repository.url` in `configs/environment.yaml` / notebooks, and complete mentor pre-registration freeze (`P0.4`) in `configs/preregistration.yaml`, `../information-fusion/HANDOFF.md`, and `main.tex`.
-  3. Proceed to **Phase 1 (`P1.1`–`P1.2`)**: implement `phases/phase_1_reproduce_tmc_rcml/` (`inspect_tmc_conflict.py`, `run_tmc_rcml_unchanged_ds1.py`).
+  2. Complete mentor pre-registration freeze (`P0.4`) in `configs/preregistration.yaml`, `../information-fusion/HANDOFF.md`, and `main.tex`.
+  3. Inspect official `TMC/ETMC/RCML/DBF/TMUR` repos (`Phase 1`), implement `src/models/evidential/` + `run_dataset.py` / `run_luma_ood.py`, and wire `05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb`.
 
 ---
 

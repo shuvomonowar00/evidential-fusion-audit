@@ -4,7 +4,7 @@
 default_mode: "auto"   # "auto" detects Kaggle -> Colab -> Local; or set "kaggle" | "colab" | "local"
 
 repository:
-  url: "TO_SET_BY_TEAM"   # e.g. https://github.com/<org>/<repo>.git
+  url: "https://github.com/shuvomonowar00/evidential-fusion-audit.git"
   branch: "main"
 
 profiles:
