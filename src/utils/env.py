@@ -131,6 +131,22 @@ def resolve_environment(
     luma_dir = _to_path(profile["luma_dir"])
     out_dir = Path(out_dir_override).resolve() if out_dir_override else _to_path(profile["out_dir"])
 
+    if active_mode == "kaggle":
+        kaggle_input = Path("/kaggle/input")
+        if kaggle_input.exists():
+            if data_dir_override is None and not data_dir.exists():
+                for marker in ("CUB.mat", "Animal.npz", "Handwritten.mat", "team2-mv-datasets"):
+                    hits = sorted(kaggle_input.rglob(marker))
+                    if hits:
+                        data_dir = hits[0] if hits[0].is_dir() else hits[0].parent
+                        break
+            if not luma_dir.exists():
+                for marker in ("luma_id_frozen.npz", "team2-luma-frozen"):
+                    hits = sorted(kaggle_input.rglob(marker))
+                    if hits:
+                        luma_dir = hits[0] if hits[0].is_dir() else hits[0].parent
+                        break
+
     (out_dir / "raw_logs").mkdir(parents=True, exist_ok=True)
     (out_dir / "tables").mkdir(parents=True, exist_ok=True)
     (out_dir / "figures").mkdir(parents=True, exist_ok=True)

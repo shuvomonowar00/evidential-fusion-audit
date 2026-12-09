@@ -107,6 +107,14 @@ def find_dataset_path(data_dir: Path, ds_id: str, luma_dir: Path | None = None) 
             # Fallback: check if UCI mfeat-* files sit directly inside sub_root for DS1
             if ds_id == "DS1" and all((sub_root / fname).is_file() for fname, _ in UCI_MFEAT_FILES):
                 return sub_root
+
+    # Kaggle fallback: handle /kaggle/input/datasets/<user>/<slug>/ or custom dataset slugs
+    kaggle_input = Path("/kaggle/input")
+    if kaggle_input.exists():
+        for name in candidates:
+            hits = sorted(kaggle_input.rglob(name))
+            if hits:
+                return hits[0]
     return None
 
 
