@@ -55,11 +55,11 @@
 ---
 
 ## 4. Exact Current Milestone & Next Actions
-* **Current Milestone:** **Code Complete for Shuvo (`DS6, DS7, DS9` + `Phase 5`) — Ready for Kaggle Push, Dataset Upload & `DS6` Smoke Test** in [`./task.md`](./task.md).
+* **Current Milestone:** **`DS6` Kaggle T4 Smoke Test PASSED (`0.17 min`, all `12` methods + `Clean/P1-P4/Liu2D/Probes1-2`) — Ready for `DS7`/`DS9` Smoke Check, `P0.4` Freeze & Full Runs** in [`./task.md`](./task.md).
 * **Immediate Next Tasks:**
-  1. Push latest `experimentation/` updates to `evidential-fusion-audit.git` and upload `team2-luma-frozen` (`DS9`) + `team2-mv-datasets` (`CUB.mat`, `Animal.npz`) on Kaggle.
-  2. Run `test_phase2_and_phase5.py` and `SMOKE_TEST = True` on `DS6` via [`./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb`](./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb) on Kaggle T4 GPU to verify Torch models + runtime.
-  3. Agree & freeze `configs/preregistration.yaml` (`P0.4`) with Tamim & Shuvodwip before recording final `DS6/DS7/DS9` test runs.
+  1. Verify Section 5 output count + run `test_phase2_and_phase5.py` on Kaggle T4 (executes the 2 Torch tests) and optionally run `SMOKE_TEST=True` on `DS7` & `DS9` (+ `DS9 OOD`).
+  2. Agree & freeze `configs/preregistration.yaml` (`P0.4`) with Tamim & Shuvodwip.
+  3. **Clear smoke-test `/kaggle/working/results`** before setting `SMOKE_TEST = False` for full `9`-run (`50`-trial Optuna) execution on `DS6`, `DS7`, and `DS9` (one dataset per Kaggle session; save/download `/kaggle/working/results` after each session).
 
 ---
 
