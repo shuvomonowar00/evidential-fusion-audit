@@ -171,6 +171,42 @@ class TestPhase2AndPhase5(unittest.TestCase):
         b3 = B3DeepEnsemble(n_classes=3, cfg=fast_cfg, n_members=3, seed=0).fit(tr_v, tr_y, vt_v, vt_y)
         self.assertEqual(b3.predict(te_v).probs.shape, (60, 3))
 
+    @unittest.skipUnless(HAS_TORCH, "PyTorch not installed locally; runs on Kaggle/Colab T4")
+    def test_torch_all_5_evidential_models(self) -> None:
+        from src.models.evidential.common import EvidentialConfig
+        from src.models.evidential.models import EvidentialTrainer, get_authors_default_config
+
+        (tr_v, tr_y), (vt_v, vt_y), _, (te_v, _) = _make_synthetic_multiview()
+        for method in ["TMC", "ETMC", "RCML", "DBF", "TMUR"]:
+            cfg = EvidentialConfig(
+                arm="equal_budget",
+                hidden_layers=1,
+                hidden_width=32,
+                dropout=0.1,
+                max_epochs=4,
+                batch_size=32,
+                patience=2,
+                lambda_weight=0.1,
+            )
+            trainer = EvidentialTrainer(method, num_classes=3, cfg=cfg, seed=0).fit(tr_v, tr_y, vt_v, vt_y)
+            pred = trainer.predict(te_v)
+            self.assertEqual(pred.probs.shape, (60, 3))
+            self.assertEqual(len(pred.view_beliefs), 3)
+            self.assertTrue(np.all((pred.uncertainty >= 0.0) & (pred.uncertainty <= 1.0 + 1e-5)))
+
+            def_cfg = get_authors_default_config(method, "DS6")
+            self.assertEqual(def_cfg.arm, "authors_defaults")
+
+    def test_runner_cli_help_and_notebook05_json(self) -> None:
+        for script in [
+            EXP_ROOT / "phases" / "phase_3_batch1_core_ds1_ds4" / "run_dataset.py",
+            EXP_ROOT / "phases" / "phase_4_batch2_full_ds5_ds9" / "run_luma_ood.py",
+        ]:
+            res = subprocess.run([sys.executable, str(script), "--help"], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+        nb05 = json.loads((EXP_ROOT / "notebooks" / "05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb").read_text(encoding="utf-8"))
+        self.assertIn("cells", nb05)
+
     def test_diagnostics_probes_and_io_schema(self) -> None:
         rng = np.random.default_rng(9)
         y = np.arange(40) % 4

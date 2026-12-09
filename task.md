@@ -66,7 +66,7 @@
 - [/] **P2.1 — Implement Data Loaders, Train-Only Scalers & Unbiased `P4` Selector (`src/data/`, `src/protocols/`)** *(Owner: All)*
   - Implemented `src/data/scalers.py` (`StandardScaler` + `MinMax` train-only), `src/protocols/conflict.py` (`P1–P4` + `aux_seed=100` guard), and `src/protocols/liu_2d.py` (`<m(empty), difBetP>`). Zero-leakage, `P1–P3`, and `Liu 2D` tests pass locally; `P4` PyTorch training test skipped locally (`torch` runs on Kaggle/Colab).
 - [/] **P2.2 — Implement `5` Evidential Models & `7` Baseline Configs (`src/models/`)** *(Owner: Tamim, Shuvodwip, Shuvo)*
-  - Implemented all `7` non-evidential baseline configs in `src/models/baselines/{mlp_backbone.py,late_fusion.py,posthoc.py}` (`B1`, `B1-PV`, `B2-Concat`, `B2-MCD`, `B3`, `B4`, `B5`); `B4`/`B5` tested locally, PyTorch `B1–B3` syntax-compiled (`py_compile`) & ready for Kaggle/Colab verification. Evidential models (`TMC, ETMC, RCML, DBF, TMUR`) pending Phase 1 inspection.
+  - Implemented all `5` evidential models (`TMC, ETMC, RCML, DBF, TMUR` grounded in `_ref_repos/`) in `src/models/evidential/{common.py,models.py}` and all `7` baselines in `src/models/baselines/{mlp_backbone.py,late_fusion.py,posthoc.py}`; `py_compile` passes locally, Kaggle T4 execution of `test_torch_*` pending.
 - [x] **P2.3 — Implement Probes 1–4, Metrics & `JSON + .npz` Output Schema (`src/diagnostics/`, `src/evaluation/`)** *(Owner: Shuvo + All)*
   - Implemented `src/diagnostics/probes.py` (`Probes 1–4`, `exploratory: True`), `src/evaluation/metrics.py`, and `src/evaluation/io_schema.py` (`save_run_artifacts`, `validate_run_artifacts`), all verified via `tests/test_phase2_and_phase5.py`.
 - [ ] **P2.4 — Execute Full `DS1 (Handwritten)` Pilot & Timing Gate** *(Owner: Tamim)*
@@ -89,7 +89,8 @@
 **Folder:** [`phases/phase_4_batch2_full_ds5_ds9/`](./phases/phase_4_batch2_full_ds5_ds9/README.md) | **Notebooks:** Notebooks `03`, `04`, [`05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb`](./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb)
 
 - [ ] **P4.1 — Run `DS5` (HMDB51) + `Probe 4` (`25%/50%/100%` on `DS1, DS5`) on T4 GPU** *(Owner: Shuvodwip)*
-- [ ] **P4.2 — Run `DS6` (CUB-10), `DS7` (Animal), & `DS9` (`LUMA` ID + `3,859` OOD) on T4 GPU** *(Owner: Shuvo)*
+- [/] **P4.2 — Run `DS6` (CUB-10), `DS7` (Animal), & `DS9` (`LUMA` ID + `3,859` OOD) on T4 GPU** *(Owner: Shuvo)*
+  - `run_dataset.py` & `run_luma_ood.py` implemented and wired into `05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb` (`--help` verified); pending Kaggle T4 run (`SMOKE_TEST = True` on `DS6` first).
   - *(Note: Once `DS5` & `DS6` finish, the `>= 6`-dataset statistical fallback $p_{\min}=0.03125 < 0.05$ is secured; note `DS6` `val_cal = 60` sample variance.)*
 - [ ] **P4.3 — Run `DS8` (NUS-WIDE-OBJECT) on T4 GPU** *(Owner: Tamim)*
 - [ ] **P4.4 — Full `9`-Dataset Run-Log Completeness Check** *(Owner: All)*

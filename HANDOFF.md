@@ -38,27 +38,28 @@
   * `DS6` (`CUB.mat`): `PASS` (`N=600, K=10, V=2, dims=[1024, 300], sha256=2fa9f3f4d750...`); `splits/DS6_splits.npz` (`360/60/60/120`, `sha256=51c865bd0f79...`).
   * `DS7` (`Animal.npz` from `AwA2`, team-agreed replacement for Baidu-blocked `AwA1`): `PASS` (`N=10,158, K=50, V=2, dims=[4096, 4096]`, frozen `AlexNet fc7 + VGG19 fc7`, `sha256=4023893204e4...`); `splits/DS7_splits.npz` (`6094/1016/1016/2032`, `sha256=3548abc9859e...`).
   * `DS9` (`LUMA` frozen via `resnet18`, `wav2vec2-base`, `bert-base-uncased`): `PASS` (`25,200` ID / `42` cls `sha256=57fa76629e21...` + `3,859` OOD / `8` cls `sha256=dd9e6e4cdc5d...`, `dims=[512, 768, 768]`); `splits/DS9_splits.npz` (`15120/2520/2520/5040`, `sha256=a0c253aea63c...`).
-* Shared core `src/` modules & Phase 5 synthesis implemented and verified (`python -m unittest experimentation/tests/test_phase0.py experimentation/tests/test_phase2_and_phase5.py -v`: `12` passed, `1` skipped [`test_torch_p4_and_baselines_b1_through_b3`, no local `torch`]; `py_compile` passed on PyTorch files):
+* All `12` methods (`5` evidential + `7` baselines), Phase 3/4 runners & Phase 5 synthesis implemented and verified (`python -m unittest experimentation/tests/test_phase0.py experimentation/tests/test_phase2_and_phase5.py -v`: `13` passed, `2` skipped [`test_torch_*`, no local `torch`]; `py_compile` passed on all PyTorch files):
   * `P2.1`: [`./src/data/scalers.py`](./src/data/scalers.py) (train-only `StandardScaler` / `MinMax` w/ zero-var guard), [`./src/protocols/conflict.py`](./src/protocols/conflict.py) (`P1–P4`, `aux_seed=100` guard), [`./src/protocols/liu_2d.py`](./src/protocols/liu_2d.py) (`<m(empty), difBetP>`).
-  * `P2.2` Baselines: [`./src/models/baselines/mlp_backbone.py`](./src/models/baselines/mlp_backbone.py), [`./src/models/baselines/late_fusion.py`](./src/models/baselines/late_fusion.py) (`B1, B1-PV, B2-Concat, B2-MCD, B3`), [`./src/models/baselines/posthoc.py`](./src/models/baselines/posthoc.py) (`B4, B5` + pure-NumPy temperature scaling).
+  * `P2.2` Models: [`./src/models/evidential/{common.py,models.py}`](./src/models/evidential/models.py) (`TMC, ETMC, RCML, DBF, TMUR` grounded in `_ref_repos/`), [`./src/models/baselines/{mlp_backbone.py,late_fusion.py,posthoc.py}`](./src/models/baselines/late_fusion.py) (`B1, B1-PV, B2-Concat, B2-MCD, B3, B4, B5`).
   * `P2.3` Diagnostics & Eval (`Shuvo`): [`./src/evaluation/metrics.py`](./src/evaluation/metrics.py), [`./src/evaluation/io_schema.py`](./src/evaluation/io_schema.py), [`./src/diagnostics/probes.py`](./src/diagnostics/probes.py) (`Probes 1–4`, `exploratory: True`).
-  * `Phase 5` Synthesis (`Shuvo`): [`./src/evaluation/stats.py`](./src/evaluation/stats.py) (Friedman + Holm-Wilcoxon `<= 6` pairs/`>= 6` datasets + 1,000-fold bootstrap), [`./phases/phase_5_statistical_synthesis/`](./phases/phase_5_statistical_synthesis) (`aggregate_logs.py`, `run_demsar_and_bootstrap.py` w/ freeze guard, `generate_exploratory_probes.py`).
+  * `Phase 3/4` Runners: [`./phases/phase_3_batch1_core_ds1_ds4/run_dataset.py`](./phases/phase_3_batch1_core_ds1_ds4/run_dataset.py) (50 Optuna + `Clean+P1-P4` + `--smoke-test` + resume) & [`./phases/phase_4_batch2_full_ds5_ds9/run_luma_ood.py`](./phases/phase_4_batch2_full_ds5_ds9/run_luma_ood.py), wired into [`./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb`](./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb).
+  * `Phase 5` Synthesis (`Shuvo`): [`./src/evaluation/stats.py`](./src/evaluation/stats.py), [`./phases/phase_5_statistical_synthesis/`](./phases/phase_5_statistical_synthesis) (`aggregate_logs.py`, `run_demsar_and_bootstrap.py` w/ freeze guard, `generate_exploratory_probes.py`), wired into [`./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb`](./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb).
 
 ### Still Pending / Un-Frozen Placeholders (Zero Hallucination Check)
 * **Remaining raw data & split artifacts:** `DS1–DS5`, `DS8` `.mat` files not yet staged/verified; `team2-luma-frozen` & `team2-mv-datasets` Private Kaggle Datasets pending upload/sharing.
-* **Pending code modules:** `src/models/evidential/` (`TMC, ETMC, RCML, DBF, TMUR` — implement after Phase 1 author repo inspection), `phases/phase_1..4/` & `phases/phase_6_paper_artifacts/` drivers, and Kaggle/Colab execution of `test_torch_p4_and_baselines_b1_through_b3`. No real-dataset results exist yet (`main.tex` remains planning skeleton with `\todo{}`).
-* `configs/preregistration.yaml`: `status: PENDING_MENTOR_FREEZE`; margins (`H1–H3`) and `preregistered_holm_pairs` remain `TO_FREEZE_BY_MENTOR`.
-* `configs/environment.yaml` & `notebooks/00..06`: `repository.url` / `REPO_URL` set to `https://github.com/shuvomonowar00/evidential-fusion-audit.git`; [`./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb`](./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb) Section 4 wired to Phase 5 scripts.
-* `requirements.txt`: versions unpinned until Step 2 (`DS1`) pilot passes.
+* **Pending code/runs:** `phases/phase_1_reproduce_tmc_rcml/` (`DS1`), `phases/phase_4_batch2_full_ds5_ds9/run_probe4.py`, `phases/phase_6_paper_artifacts/`, and Kaggle T4 execution of `test_torch_*` + `DS6` smoke test. No real-dataset results exist yet (`main.tex` remains planning skeleton with `\todo{}`).
+* `configs/preregistration.yaml`: `status: PENDING_MENTOR_FREEZE`; margins (`H1–H3`) and `preregistered_holm_pairs` remain `TO_FREEZE_BY_MENTOR` (team-owned).
+* `configs/environment.yaml` & `notebooks/00..06`: `repository.url` / `REPO_URL` set to `https://github.com/shuvomonowar00/evidential-fusion-audit.git`.
+* `requirements.txt`: versions unpinned until Step 2 (`DS1` / `DS6`) pilot passes.
 
 ---
 
 ## 4. Exact Current Milestone & Next Actions
-* **Current Milestone:** **Phase 0 (`P0.1`–`P0.4` — `DS6, DS7, DS9` Verified/Split; `experimentation/` Pushed to GitHub; Pending Teammates' `DS1–DS5, DS8`, Kaggle Uploads & Mentor Freeze)** in [`./task.md`](./task.md).
+* **Current Milestone:** **Code Complete for Shuvo (`DS6, DS7, DS9` + `Phase 5`) — Ready for Kaggle Push, Dataset Upload & `DS6` Smoke Test** in [`./task.md`](./task.md).
 * **Immediate Next Tasks:**
-  1. Upload `DS9` (`luma_*`) to Kaggle **`team2-luma-frozen`**, and `CUB.mat` + `Animal.npz` (+ teammates' `DS1–DS5, DS8`) to **`team2-mv-datasets`**; run `verify_datasets.py` & `generate_splits.py` on `DS1–DS5, DS8`.
-  2. Complete mentor pre-registration freeze (`P0.4`) in `configs/preregistration.yaml`, `../information-fusion/HANDOFF.md`, and `main.tex`.
-  3. Inspect official `TMC/ETMC/RCML/DBF/TMUR` repos (`Phase 1`), implement `src/models/evidential/` + `run_dataset.py` / `run_luma_ood.py`, and wire `05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb`.
+  1. Push latest `experimentation/` updates to `evidential-fusion-audit.git` and upload `team2-luma-frozen` (`DS9`) + `team2-mv-datasets` (`CUB.mat`, `Animal.npz`) on Kaggle.
+  2. Run `test_phase2_and_phase5.py` and `SMOKE_TEST = True` on `DS6` via [`./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb`](./notebooks/05_step3_4_run_shuvo_ds6_ds7_ds9.ipynb) on Kaggle T4 GPU to verify Torch models + runtime.
+  3. Agree & freeze `configs/preregistration.yaml` (`P0.4`) with Tamim & Shuvodwip before recording final `DS6/DS7/DS9` test runs.
 
 ---
 
