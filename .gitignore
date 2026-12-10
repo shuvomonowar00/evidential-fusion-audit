@@ -6,8 +6,10 @@ data_raw/
 *.pt
 *.pth
 *.ckpt
+*.zip
 results/raw_logs/**/*.npz
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .DS_Store
+results/
