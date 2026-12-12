@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Verified Workspace State (Last Updated: `2026-12-09`)
+## 3. Verified Workspace State (Last Updated: `2026-12-12`)
 
 ### Done & Verified on Disk
 * All 5 configs created and YAML-validated in [`./configs/`](./configs): `datasets.yaml`, `search_space.yaml`, `protocols.yaml`, `preregistration.yaml`, `environment.yaml`.
@@ -38,8 +38,10 @@
   * `DS6` (`CUB.mat`): `PASS` (`N=600, K=10, V=2, dims=[1024, 300], sha256=2fa9f3f4d750...`); `splits/DS6_splits.npz` (`360/60/60/120`, `sha256=51c865bd0f79...`).
   * `DS7` (`Animal.npz` from `AwA2`, team-agreed replacement for Baidu-blocked `AwA1`): `PASS` (`N=10,158, K=50, V=2, dims=[4096, 4096]`, frozen `AlexNet fc7 + VGG19 fc7`, `sha256=4023893204e4...`); `splits/DS7_splits.npz` (`6094/1016/1016/2032`, `sha256=3548abc9859e...`).
   * `DS9` (`LUMA` frozen via `resnet18`, `wav2vec2-base`, `bert-base-uncased`): `PASS` (`25,200` ID / `42` cls `sha256=57fa76629e21...` + `3,859` OOD / `8` cls `sha256=dd9e6e4cdc5d...`, `dims=[512, 768, 768]`); `splits/DS9_splits.npz` (`15120/2520/2520/5040`, `sha256=a0c253aea63c...`).
-* All `12` methods (`5` evidential + `7` baselines), Phase 3/4 runners & Phase 5 synthesis implemented and verified (`test_phase0.py`: `7/7` local; `test_phase2_and_phase5.py`: **`8/8` PASS on Kaggle T4 GPU** including PyTorch models, commit `712e9e4`):
-  * **`DS6` (`CUB-10`) Full Run Complete on Kaggle T4 (`22.63 min`):** `50`-trial Optuna + `9` runs (`equal_budget` + `authors_defaults`) $\rightarrow$ `3,510` `.npz` + `3,518` `.json` (`26.41 MB` output, `0` errors).
+* All `12` methods (`5` evidential + `7` baselines), Phase 3/4 runners & Phase 5 synthesis implemented and verified (`test_phase0.py`: `7/7` local; `test_phase2_and_phase5.py`: **`8/8` PASS on Kaggle T4 GPU** prior to `2026-12-12` `DS9` edits):
+  * **`DS6` (`CUB-10`) Full Run Complete & Verified (`22.63 min`, commit `712e9e4`):** `50`-trial Optuna + `9` runs $\rightarrow$ `3,510` `.npz` + `3,510` run `.json` + `8` tuning `.json` in `results/DS6_results/DS6/` (`0` missing cells).
+  * **`DS7` (`Animal`) Full Run Complete & Verified (`~8 hr`, commit `31005d6`):** `50`-trial Optuna (`~4.8 hr`) + `9` runs (`3.05 hr`) $\rightarrow$ `3,510` `.npz` + `3,510` run `.json` + `8` tuning `.json` in `results/DS7_results/DS7/` (`0` missing cells).
+  * **`DS9` Speedup & Phase 5 Filter Updates (Uncommitted locally, pending Kaggle T4 test):** Replaced CPU `DataLoader` with GPU-resident `torch.randperm` batching in `models.py`, `mlp_backbone.py`, & `conflict.py`; added inline `DS9_OOD` evaluation (`load_luma_ood_views`, `_save_ds9_ood_artifact`) inside `run_dataset.py` + fixed `B1` resume check in `run_luma_ood.py`; updated `aggregate_logs.py` & `generate_exploratory_probes.py` to skip `tuning/*_best_params.json` and `probe3_split_*.json`; added unit tests in `test_phase2_and_phase5.py`.
   * `P2.1`: [`./src/data/scalers.py`](./src/data/scalers.py), [`./src/protocols/conflict.py`](./src/protocols/conflict.py) (`P1–P4`), [`./src/protocols/liu_2d.py`](./src/protocols/liu_2d.py).
   * `P2.2` Models: [`./src/models/evidential/{common.py,models.py}`](./src/models/evidential/models.py) (`TMC, ETMC, RCML, DBF, TMUR`), [`./src/models/baselines/{mlp_backbone.py,late_fusion.py,posthoc.py}`](./src/models/baselines/late_fusion.py) (`B1, B1-PV, B2-Concat, B2-MCD, B3, B4, B5`).
   * `P2.3` Diagnostics & Eval (`Shuvo`): [`./src/evaluation/metrics.py`](./src/evaluation/metrics.py), [`./src/evaluation/io_schema.py`](./src/evaluation/io_schema.py), [`./src/diagnostics/probes.py`](./src/diagnostics/probes.py) (`Probes 1–4`, `exploratory: True`).
@@ -47,18 +49,18 @@
   * `Phase 5` Synthesis (`Shuvo`): [`./src/evaluation/stats.py`](./src/evaluation/stats.py), [`./phases/phase_5_statistical_synthesis/`](./phases/phase_5_statistical_synthesis) (`aggregate_logs.py`, `run_demsar_and_bootstrap.py`, `generate_exploratory_probes.py`), wired into [`./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb`](./notebooks/06_step5_6_aggregate_stats_and_plots.ipynb).
 
 ### Still Pending / Un-Frozen Placeholders (Zero Hallucination Check)
-* **Remaining runs & raw data:** `DS7` & `DS9` (`+ DS9 OOD`) Kaggle runs (`Shuvo`); `DS1–DS5`, `DS8` `.mat` staging/splits/runs (`Tamim`, `Shuvodwip`); `phases/phase_1_reproduce_tmc_rcml/`, `run_probe4.py`, `phases/phase_6_paper_artifacts/`.
+* **Remaining runs & raw data:** `DS9` (`LUMA` ID + OOD) Kaggle T4 verification (`test_phase2_and_phase5.py` + `SMOKE_TEST = True`) and full run (`Shuvo`); `DS1–DS5`, `DS8` `.mat` staging/splits/runs (`Tamim`, `Shuvodwip`); `phases/phase_1_reproduce_tmc_rcml/`, `run_probe4.py`, `phases/phase_6_paper_artifacts/`.
 * `configs/preregistration.yaml`: `status: PENDING_MENTOR_FREEZE`; margins (`H1–H3`) and `preregistered_holm_pairs` remain `TO_FREEZE_BY_MENTOR` (team-owned).
 * `requirements.txt`: versions unpinned until Step 2 (`DS1` / `DS6`) pilot pin.
 
 ---
 
 ## 4. Exact Current Milestone & Next Actions
-* **Current Milestone:** **Phase 4 (`P4.2` — `DS6` Full Run Complete [`3,510` `.npz`, `22.63 min`]; `DS7` & `DS9` Next)** in [`./task.md`](./task.md).
+* **Current Milestone:** **Phase 4 (`P4.2` — `DS6` & `DS7` Complete & Verified; `DS9` Optimized & Ready for Kaggle T4)** in [`./task.md`](./task.md).
 * **Immediate Next Tasks:**
-  1. Download `DS6` output (`26.41 MB`) from Kaggle Version Output.
-  2. Run `DATASETS_TO_RUN = ['DS7']` (`SMOKE_TEST = False`) via `Save Version` on Kaggle T4, then `DATASETS_TO_RUN = ['DS9']` (`+ DS9 OOD`).
-  3. Agree & freeze `configs/preregistration.yaml` (`P0.4`) with Tamim & Shuvodwip before Phase 5 synthesis.
+  1. Commit & push `experimentation/` updates to GitHub (`shuvomonowar00/evidential-fusion-audit`).
+  2. On Kaggle T4: run `python -m unittest experimentation/tests/test_phase2_and_phase5.py -v` + `notebook 05` with `DATASETS_TO_RUN = ['DS9']`, `SMOKE_TEST = True` to verify GPU batching & inline `DS9_OOD`.
+  3. Launch `DATASETS_TO_RUN = ['DS9']`, `SMOKE_TEST = False` via `Save Version` on Kaggle T4, then freeze `configs/preregistration.yaml` (`P0.4`) with Tamim & Shuvodwip before Phase 5 synthesis.
 
 ---
 

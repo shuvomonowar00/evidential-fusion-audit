@@ -378,6 +378,27 @@ def _load_npz(npz_path: Path) -> tuple[list[np.ndarray], np.ndarray, list[Any]]:
     return views, y, raw_label_vals
 
 
+def load_luma_ood_views(luma_dir: Path) -> tuple[list[np.ndarray], np.ndarray]:
+    """Load held-out DS9 LUMA OOD frozen views and raw OOD labels."""
+    ood_path = luma_dir / "luma_ood_frozen.npz"
+    if not ood_path.exists():
+        kaggle_input = Path("/kaggle/input")
+        if kaggle_input.exists():
+            hits = sorted(kaggle_input.rglob("luma_ood_frozen.npz"))
+            if hits:
+                ood_path = hits[0]
+    if not ood_path.exists():
+        raise FileNotFoundError(f"Missing DS9 OOD archive: {ood_path}")
+    with np.load(str(ood_path), allow_pickle=False) as data:
+        y_ood = np.asarray(data["y"], dtype=np.int64).reshape(-1)
+        view_keys = sorted(
+            [k for k in data.keys() if k.startswith("view_") or k.startswith("X_")],
+            key=lambda s: int(s.split("_")[1]),
+        )
+        views = [np.asarray(data[k], dtype=np.float32) for k in view_keys]
+    return views, y_ood
+
+
 def load_multiview_dataset(
     ds_id: str,
     data_dir: Path,

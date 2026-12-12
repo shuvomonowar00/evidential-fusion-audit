@@ -21,7 +21,7 @@ def _bootstrap_sys_path() -> Path:
 
 _bootstrap_sys_path()
 
-from src.data.loaders import load_multiview_dataset  # noqa: E402
+from src.data.loaders import load_luma_ood_views, load_multiview_dataset  # noqa: E402
 from src.data.scalers import fit_transform_splits  # noqa: E402
 from src.data.splits import load_dataset_splits  # noqa: E402
 from src.diagnostics.probes import compute_probe1_evidence_scale  # noqa: E402
@@ -35,18 +35,15 @@ EVIDENTIAL_METHODS = ["TMC", "ETMC", "RCML", "DBF", "TMUR"]
 DEFAULT_OOD_METHODS = EVIDENTIAL_METHODS + ["B1", "B1-PV", "B2-Concat", "B2-MCD", "B3", "B4", "B5"]
 
 
-def _load_luma_ood_views(luma_dir: Path) -> tuple[list[np.ndarray], np.ndarray]:
-    ood_path = luma_dir / "luma_ood_frozen.npz"
-    if not ood_path.exists():
-        raise FileNotFoundError(f"Missing DS9 OOD archive: {ood_path}")
-    with np.load(str(ood_path), allow_pickle=False) as data:
-        y_ood = np.asarray(data["y"], dtype=np.int64).reshape(-1)
-        view_keys = sorted(
-            [k for k in data.keys() if k.startswith("view_") or k.startswith("X_")],
-            key=lambda s: int(s.split("_")[1]),
-        )
-        views = [np.asarray(data[k], dtype=np.float32) for k in view_keys]
-    return views, y_ood
+def _ood_exists(raw_logs_dir: Path, method: str, arm: str, sp_seed: int, tr_seed: int) -> bool:
+    jp, npzp = get_run_artifact_paths(raw_logs_dir, "DS9", method, arm, sp_seed, tr_seed, "DS9_OOD")
+    if not (jp.exists() and npzp.exists()):
+        return False
+    try:
+        validate_run_artifacts(jp, npzp)
+        return True
+    except Exception:
+        return False
 
 
 def run_luma_ood_eval(
@@ -67,7 +64,8 @@ def run_luma_ood_eval(
     cov_target = float(prereg_cfg["statistical_plan"]["selective_risk_coverage"])
 
     ds = load_multiview_dataset("DS9", data_dir=ctx.data_dir, datasets_cfg=datasets_cfg, luma_dir=luma_dir)
-    ood_views_raw, _ = _load_luma_ood_views(luma_dir)
+    ood_root = luma_dir if (luma_dir / "luma_ood_frozen.npz").exists() else ds.source_path.parent
+    ood_views_raw, _ = load_luma_ood_views(ood_root)
     splits_dir = ctx.exp_root / "splits"
     raw_logs_dir = ctx.out_dir / "raw_logs"
     tune_dir = raw_logs_dir / "DS9" / "tuning"
@@ -112,13 +110,16 @@ def run_luma_ood_eval(
             for method in [m for m in DEFAULT_OOD_METHODS if m in methods]:
                 if arm == "authors_defaults" and method not in EVIDENTIAL_METHODS:
                     continue
-                jp, npzp = get_run_artifact_paths(raw_logs_dir, "DS9", method, arm, sp_seed, tr_seed, "DS9_OOD")
-                if resume and jp.exists() and npzp.exists() and not (method == "B1" and any(x in methods for x in ["B1-PV", "B4", "B5"])):
-                    try:
-                        validate_run_artifacts(jp, npzp)
-                        continue
-                    except Exception:
-                        pass
+                self_done = resume and _ood_exists(raw_logs_dir, method, arm, sp_seed, tr_seed)
+                need_b1_for_posthoc = (
+                    method == "B1"
+                    and any(
+                        m in methods and (not resume or not _ood_exists(raw_logs_dir, m, arm, sp_seed, tr_seed))
+                        for m in ["B1-PV", "B4", "B5"]
+                    )
+                )
+                if self_done and not need_b1_for_posthoc:
+                    continue
 
                 t0 = time.perf_counter()
                 exp_diag: dict[str, Any] = {}

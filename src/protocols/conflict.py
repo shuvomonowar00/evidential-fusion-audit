@@ -212,7 +212,6 @@ def select_p4_natural_disagreement(
 
     import torch
     import torch.nn as nn
-    from torch.utils.data import DataLoader, TensorDataset
 
     torch.manual_seed(aux_seed)
     if torch.cuda.is_available():
@@ -221,17 +220,17 @@ def select_p4_natural_disagreement(
 
     criterion = nn.CrossEntropyLoss()
     aux_preds = np.zeros((n_views, n_test), dtype=np.int64)
+    n_train = int(train_y.shape[0])
 
     for v_idx in range(n_views):
-        x_tr = torch.tensor(train_views[v_idx], dtype=torch.float32)
-        y_tr = torch.tensor(train_y, dtype=torch.long)
+        x_tr = torch.tensor(train_views[v_idx], dtype=torch.float32, device=device)
+        y_tr = torch.tensor(train_y, dtype=torch.long, device=device)
         x_va = torch.tensor(val_tune_views[v_idx], dtype=torch.float32, device=device)
         y_va = torch.tensor(val_tune_y, dtype=torch.long, device=device)
         x_te = torch.tensor(test_views[v_idx], dtype=torch.float32, device=device)
 
         model = _build_aux_mlp(int(x_tr.shape[1]), n_classes, hidden_dim=hidden_dim).to(device)
         optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
-        loader = DataLoader(TensorDataset(x_tr, y_tr), batch_size=batch_size, shuffle=True, generator=gen)
 
         best_loss = float("inf")
         best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -239,10 +238,11 @@ def select_p4_natural_disagreement(
 
         for _ in range(max_epochs):
             model.train()
-            for bx, by in loader:
-                bx, by = bx.to(device), by.to(device)
+            perm = torch.randperm(n_train, generator=gen).to(device)
+            for start in range(0, n_train, batch_size):
+                idx = perm[start : start + batch_size]
                 optimizer.zero_grad()
-                loss = criterion(model(bx), by)
+                loss = criterion(model(x_tr[idx]), y_tr[idx])
                 loss.backward()
                 optimizer.step()
 
@@ -262,6 +262,7 @@ def select_p4_natural_disagreement(
         model.eval()
         with torch.no_grad():
             aux_preds[v_idx] = torch.argmax(model(x_te), dim=1).cpu().numpy()
+        del x_tr, y_tr, x_va, y_va, x_te
 
     disagree = np.any(aux_preds != aux_preds[0:1, :], axis=0)
     frac = float(np.mean(disagree))

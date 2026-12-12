@@ -21,7 +21,7 @@ def _bootstrap_sys_path() -> Path:
 
 _bootstrap_sys_path()
 
-from src.data.loaders import load_multiview_dataset  # noqa: E402
+from src.data.loaders import load_luma_ood_views, load_multiview_dataset  # noqa: E402
 from src.data.scalers import fit_transform_splits  # noqa: E402
 from src.data.splits import load_dataset_splits  # noqa: E402
 from src.diagnostics.probes import (  # noqa: E402
@@ -30,7 +30,11 @@ from src.diagnostics.probes import (  # noqa: E402
     compute_probe3_fusion_isolation,
 )
 from src.evaluation.io_schema import get_run_artifact_paths, save_run_artifacts, validate_run_artifacts  # noqa: E402
-from src.evaluation.metrics import compute_full_run_metrics  # noqa: E402
+from src.evaluation.metrics import (  # noqa: E402
+    compute_conflict_detection,
+    compute_full_run_metrics,
+    compute_selective_risk_and_aurc,
+)
 from src.models.baselines.posthoc import B4SplitConformal, compute_b5_disagreement  # noqa: E402
 from src.protocols.conflict import (  # noqa: E402
     inject_p1_fixed_prototype,
@@ -216,6 +220,56 @@ def _build_conflict_suite(
     return suite
 
 
+def _save_ds9_ood_artifact(
+    raw_logs_dir: Path,
+    method: str,
+    arm: str,
+    split_seed: int,
+    train_seed: int,
+    y_id: np.ndarray,
+    y_dummy: np.ndarray,
+    is_ood: np.ndarray,
+    probs_id: np.ndarray,
+    probs_ood: np.ndarray,
+    unc_id: np.ndarray,
+    unc_ood: np.ndarray,
+    coverage_target: float,
+    git_commit: str,
+    runtime_sec: float,
+    n_params: int = 0,
+    exploratory: dict[str, Any] | None = None,
+) -> None:
+    """Save DS9 ID-vs-OOD evaluation artifact directly from an already-fitted model."""
+    probs_all = np.concatenate([probs_id, probs_ood], axis=0)
+    unc_all = np.concatenate([unc_id, unc_ood], axis=0)
+    cd = compute_conflict_detection(is_ood, unc_all)
+    id_sel = compute_selective_risk_and_aurc(y_id, probs_id, unc_id, coverage_target=coverage_target)
+    metrics = {
+        "ood_auroc": cd["auroc"],
+        "ood_fpr95": cd["fpr95"],
+        "id_aurc": id_sel["aurc"],
+        "id_r_80": id_sel["r_80"],
+    }
+    save_run_artifacts(
+        raw_logs_dir=raw_logs_dir,
+        dataset="DS9",
+        method=method,
+        arm=arm,
+        split_seed=split_seed,
+        train_seed=train_seed,
+        protocol="DS9_OOD",
+        y_true=y_dummy,
+        probs=probs_all,
+        uncertainty=unc_all,
+        is_conflict=is_ood,
+        metrics=metrics,
+        git_commit=git_commit,
+        runtime_sec=runtime_sec,
+        n_params=n_params,
+        exploratory=exploratory,
+    )
+
+
 def run_dataset_pipeline(
     ds_id: str,
     ctx: Any,
@@ -225,6 +279,7 @@ def run_dataset_pipeline(
     resume: bool = True,
     run_probe3: bool = False,
     luma_dir_override: Path | None = None,
+    include_luma_ood: bool = True,
 ) -> None:
     from src.models.baselines.late_fusion import B1LateFusion, B2ConcatMLP, B2MCDropout, B3DeepEnsemble
     from src.models.baselines.mlp_backbone import MLPConfig
@@ -252,6 +307,10 @@ def run_dataset_pipeline(
 
     luma_dir = luma_dir_override or ctx.luma_dir
     ds = load_multiview_dataset(ds_id, data_dir=ctx.data_dir, datasets_cfg=datasets_cfg, luma_dir=luma_dir)
+    ood_views_raw: list[np.ndarray] | None = None
+    if ds_id == "DS9" and include_luma_ood:
+        ood_root = luma_dir if (luma_dir / "luma_ood_frozen.npz").exists() else ds.source_path.parent
+        ood_views_raw, _ = load_luma_ood_views(ood_root)
     splits_dir = ctx.exp_root / "splits"
     raw_logs_dir = ctx.out_dir / "raw_logs"
     tune_dir = raw_logs_dir / ds_id / "tuning"
@@ -302,12 +361,17 @@ def run_dataset_pipeline(
 
         for arm in arms:
             scaler_mode = "StandardScaler" if arm == "equal_budget" else "minmax"
-            tr_v, eval_v, _ = fit_transform_splits(
-                raw_train,
-                {"val_tune": raw_vt, "val_cal": raw_vc, "test": raw_test},
-                mode=scaler_mode,
-            )
+            split_inputs: dict[str, list[np.ndarray]] = {"val_tune": raw_vt, "val_cal": raw_vc, "test": raw_test}
+            if ood_views_raw is not None:
+                split_inputs["ood"] = ood_views_raw
+            tr_v, eval_v, _ = fit_transform_splits(raw_train, split_inputs, mode=scaler_mode)
             vt_v, vc_v, te_v = eval_v["val_tune"], eval_v["val_cal"], eval_v["test"]
+            ood_v = eval_v.get("ood")
+            is_ood: np.ndarray | None = None
+            y_dummy: np.ndarray | None = None
+            if ood_v is not None:
+                is_ood = np.concatenate([np.zeros(len(y_te), dtype=bool), np.ones(len(ood_v[0]), dtype=bool)])
+                y_dummy = np.concatenate([y_te, np.zeros(len(ood_v[0]), dtype=np.int64)])
 
             # Unbiased P4 selector (seed=100, independent of B1 seeds 0,1,2)
             p4_cfg = proto_cfg["protocols"]["P4_natural_disagreement"]
@@ -348,8 +412,16 @@ def run_dataset_pipeline(
                             )
                         )
                     ]
+                    ood_pending = (
+                        ood_v is not None
+                        and (
+                            not resume
+                            or not _artifact_exists(raw_logs_dir, ds_id, method, arm, sp_seed, tr_seed, "DS9_OOD")
+                        )
+                    )
+
                     def _has_pending(target_m: str) -> bool:
-                        return any(
+                        id_pend = any(
                             not (target_m == "B2-Concat" and item["protocol"] == "P4_natural_disagreement")
                             and (
                                 not resume
@@ -360,6 +432,14 @@ def run_dataset_pipeline(
                             )
                             for item in suite
                         )
+                        ood_pend = (
+                            ood_v is not None
+                            and (
+                                not resume
+                                or not _artifact_exists(raw_logs_dir, ds_id, target_m, arm, sp_seed, tr_seed, "DS9_OOD")
+                            )
+                        )
+                        return id_pend or ood_pend
 
                     need_b1_for_posthoc = (
                         method == "B1"
@@ -371,7 +451,7 @@ def run_dataset_pipeline(
                         and arm == "equal_budget"
                         and not (resume and (raw_logs_dir / ds_id / f"probe3_split_{sp_seed}_seed_{tr_seed}.json").exists())
                     )
-                    if not pending_items and not need_b1_for_posthoc and not need_tmc_for_probe3:
+                    if not pending_items and not ood_pending and not need_b1_for_posthoc and not need_tmc_for_probe3:
                         continue
 
                     t0 = time.perf_counter()
@@ -436,6 +516,18 @@ def run_dataset_pipeline(
                                 exploratory=exp_diag,
                             )
 
+                        if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                            pred_ood = model.predict(ood_v)
+                            _save_ds9_ood_artifact(
+                                raw_logs_dir=raw_logs_dir, method=method, arm=arm,
+                                split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                is_ood=is_ood, probs_id=clean_pred.probs, probs_ood=pred_ood.probs,
+                                unc_id=clean_pred.uncertainty, unc_ood=pred_ood.uncertainty,
+                                coverage_target=cov_target, git_commit=ctx.git_commit,
+                                runtime_sec=time.perf_counter() - t0, n_params=n_params,
+                                exploratory={"probe_1_ood": compute_probe1_evidence_scale(clean_pred.view_strengths, pred_ood.view_strengths)},
+                            )
+
                     else:
                         # Baselines (equal_budget arm)
                         bp = tuned_params.get(method, tuned_params.get("B1", {})).get("best_params", {})
@@ -467,6 +559,17 @@ def run_dataset_pipeline(
                                     rate=item["rate"], sigma=item["sigma"], git_commit=ctx.git_commit,
                                     runtime_sec=time.perf_counter() - t0, n_params=n_params,
                                 )
+                            if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                o_id = b1_model.predict(te_v, per_view_temp=False)
+                                o_ood = b1_model.predict(ood_v, per_view_temp=False)
+                                _save_ds9_ood_artifact(
+                                    raw_logs_dir=raw_logs_dir, method="B1", arm=arm,
+                                    split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                    is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                    unc_id=o_id.uncertainty, unc_ood=o_ood.uncertainty,
+                                    coverage_target=cov_target, git_commit=ctx.git_commit,
+                                    runtime_sec=time.perf_counter() - t0, n_params=n_params,
+                                )
                         elif method == "B2-Concat":
                             b2c = B2ConcatMLP(ds.n_classes, cfg=mlp_cfg, seed=tr_seed, device=ctx.device).fit(tr_v, y_tr, vt_v, y_vt)
                             n_params = b2c.n_parameters()
@@ -483,6 +586,17 @@ def run_dataset_pipeline(
                                     y_true=y_te, probs=out.probs, uncertainty=out.uncertainty,
                                     is_conflict=item["is_conflict"], metrics=metrics,
                                     rate=item["rate"], sigma=item["sigma"], git_commit=ctx.git_commit,
+                                    runtime_sec=time.perf_counter() - t0, n_params=n_params,
+                                )
+                            if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                o_id = b2c.predict(te_v)
+                                o_ood = b2c.predict(ood_v)
+                                _save_ds9_ood_artifact(
+                                    raw_logs_dir=raw_logs_dir, method="B2-Concat", arm=arm,
+                                    split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                    is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                    unc_id=o_id.uncertainty, unc_ood=o_ood.uncertainty,
+                                    coverage_target=cov_target, git_commit=ctx.git_commit,
                                     runtime_sec=time.perf_counter() - t0, n_params=n_params,
                                 )
                         elif method == "B2-MCD":
@@ -502,6 +616,17 @@ def run_dataset_pipeline(
                                     rate=item["rate"], sigma=item["sigma"], git_commit=ctx.git_commit,
                                     runtime_sec=time.perf_counter() - t0,
                                     extra_arrays={"mutual_information": out.mutual_information},
+                                )
+                            if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                o_id = b2m.predict(te_v)
+                                o_ood = b2m.predict(ood_v)
+                                _save_ds9_ood_artifact(
+                                    raw_logs_dir=raw_logs_dir, method="B2-MCD", arm=arm,
+                                    split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                    is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                    unc_id=o_id.uncertainty, unc_ood=o_ood.uncertainty,
+                                    coverage_target=cov_target, git_commit=ctx.git_commit,
+                                    runtime_sec=time.perf_counter() - t0,
                                 )
                         elif method == "B3":
                             n_ens = 2 if smoke_test else int(search_cfg["models"]["baselines_trained"]["B3"]["n_members"])
@@ -523,6 +648,17 @@ def run_dataset_pipeline(
                                     runtime_sec=time.perf_counter() - t0, n_params=n_params,
                                     extra_arrays={"mutual_information": out.mutual_information},
                                 )
+                            if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                o_id = b3.predict(te_v)
+                                o_ood = b3.predict(ood_v)
+                                _save_ds9_ood_artifact(
+                                    raw_logs_dir=raw_logs_dir, method="B3", arm=arm,
+                                    split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                    is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                    unc_id=o_id.uncertainty, unc_ood=o_ood.uncertainty,
+                                    coverage_target=cov_target, git_commit=ctx.git_commit,
+                                    runtime_sec=time.perf_counter() - t0, n_params=n_params,
+                                )
                         elif method in POSTHOC_BASELINES:
                             if b1_model is None:
                                 b1_model = B1LateFusion(ds.n_classes, cfg=mlp_cfg, seed=tr_seed, device=ctx.device).fit(tr_v, y_tr, vt_v, y_vt)
@@ -540,6 +676,17 @@ def run_dataset_pipeline(
                                         y_true=y_te, probs=out.probs, uncertainty=out.uncertainty,
                                         is_conflict=item["is_conflict"], metrics=metrics,
                                         rate=item["rate"], sigma=item["sigma"], git_commit=ctx.git_commit,
+                                        runtime_sec=time.perf_counter() - t0,
+                                    )
+                                if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                    o_id = b1_model.predict(te_v, per_view_temp=True)
+                                    o_ood = b1_model.predict(ood_v, per_view_temp=True)
+                                    _save_ds9_ood_artifact(
+                                        raw_logs_dir=raw_logs_dir, method="B1-PV", arm=arm,
+                                        split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                        is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                        unc_id=o_id.uncertainty, unc_ood=o_ood.uncertainty,
+                                        coverage_target=cov_target, git_commit=ctx.git_commit,
                                         runtime_sec=time.perf_counter() - t0,
                                     )
                             elif method == "B4":
@@ -560,6 +707,18 @@ def run_dataset_pipeline(
                                         y_true=y_te, probs=out.probs, uncertainty=cres.set_sizes,
                                         is_conflict=item["is_conflict"], metrics=metrics,
                                         rate=item["rate"], sigma=item["sigma"], git_commit=ctx.git_commit,
+                                        runtime_sec=time.perf_counter() - t0,
+                                    )
+                                if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                    o_id = b1_model.predict(te_v, per_view_temp=False)
+                                    o_ood = b1_model.predict(ood_v, per_view_temp=False)
+                                    c_id, c_ood = b4.predict(o_id.probs), b4.predict(o_ood.probs)
+                                    _save_ds9_ood_artifact(
+                                        raw_logs_dir=raw_logs_dir, method="B4", arm=arm,
+                                        split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                        is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                        unc_id=c_id.set_sizes, unc_ood=c_ood.set_sizes,
+                                        coverage_target=cov_target, git_commit=ctx.git_commit,
                                         runtime_sec=time.perf_counter() - t0,
                                     )
                             elif method == "B5":
@@ -584,6 +743,18 @@ def run_dataset_pipeline(
                                         rate=item["rate"], sigma=item["sigma"], git_commit=ctx.git_commit,
                                         runtime_sec=time.perf_counter() - t0,
                                         extra_arrays={"jsd_pairwise": dis.mean_pairwise_jsd, "jsd_multiview": dis.multiview_jsd},
+                                    )
+                                if ood_pending and ood_v is not None and is_ood is not None and y_dummy is not None:
+                                    o_id = b1_model.predict(te_v, per_view_temp=False)
+                                    o_ood = b1_model.predict(ood_v, per_view_temp=False)
+                                    d_id, d_ood = compute_b5_disagreement(o_id.view_probs), compute_b5_disagreement(o_ood.view_probs)
+                                    _save_ds9_ood_artifact(
+                                        raw_logs_dir=raw_logs_dir, method="B5", arm=arm,
+                                        split_seed=sp_seed, train_seed=tr_seed, y_id=y_te, y_dummy=y_dummy,
+                                        is_ood=is_ood, probs_id=o_id.probs, probs_ood=o_ood.probs,
+                                        unc_id=d_id.pairwise_disagreement, unc_ood=d_ood.pairwise_disagreement,
+                                        coverage_target=cov_target, git_commit=ctx.git_commit,
+                                        runtime_sec=time.perf_counter() - t0,
                                     )
 
                 # Optional exploratory Probe 3 (DS1 / DS3) using fixed TMC & B1 heads
@@ -614,6 +785,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--smoke-test", action="store_true", help="Fast 1x1 verification run.")
     parser.add_argument("--no-resume", action="store_true", help="Re-run even if valid outputs already exist.")
     parser.add_argument("--run-probe3", action="store_true", help="Run exploratory Probe 3 (DS1 / DS3 only).")
+    parser.add_argument("--no-luma-ood", action="store_true", help="Skip inline DS9_OOD evaluation when running DS9.")
     return parser.parse_args()
 
 
@@ -630,6 +802,7 @@ def main() -> int:
         resume=not args.no_resume,
         run_probe3=args.run_probe3,
         luma_dir_override=luma_dir,
+        include_luma_ood=not args.no_luma_ood,
     )
     print(f"Finished {args.dataset}.")
     return 0

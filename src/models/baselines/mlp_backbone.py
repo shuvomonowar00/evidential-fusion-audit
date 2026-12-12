@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, TensorDataset
 
 from src.models.baselines.posthoc import (
     fit_per_view_temperatures,
@@ -87,11 +86,9 @@ def train_classifier_mlp(
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     criterion = nn.CrossEntropyLoss()
 
-    ds_train = TensorDataset(
-        torch.tensor(x_train, dtype=torch.float32),
-        torch.tensor(y_train, dtype=torch.long),
-    )
-    loader = DataLoader(ds_train, batch_size=cfg.batch_size, shuffle=True, generator=gen)
+    n_train = int(y_train.shape[0])
+    x_tr_t = torch.tensor(x_train, dtype=torch.float32, device=device)
+    y_tr_t = torch.tensor(y_train, dtype=torch.long, device=device)
 
     x_va_t = torch.tensor(x_val, dtype=torch.float32, device=device)
     y_va_t = torch.tensor(y_val, dtype=torch.long, device=device)
@@ -105,10 +102,11 @@ def train_classifier_mlp(
     for _ in range(cfg.max_epochs):
         model.train()
         batch_losses: list[float] = []
-        for bx, by in loader:
-            bx, by = bx.to(device), by.to(device)
+        perm = torch.randperm(n_train, generator=gen).to(device)
+        for start in range(0, n_train, cfg.batch_size):
+            idx = perm[start : start + cfg.batch_size]
             optimizer.zero_grad()
-            loss = criterion(model(bx), by)
+            loss = criterion(model(x_tr_t[idx]), y_tr_t[idx])
             loss.backward()
             optimizer.step()
             batch_losses.append(float(loss.item()))
@@ -131,6 +129,7 @@ def train_classifier_mlp(
 
     model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
     model.eval()
+    del x_tr_t, y_tr_t, x_va_t, y_va_t
     return model, {"train_nll": train_losses, "val_nll": val_losses, "best_val_nll": [best_val_nll]}
 
 

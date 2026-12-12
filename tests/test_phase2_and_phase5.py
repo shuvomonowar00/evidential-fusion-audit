@@ -172,6 +172,53 @@ class TestPhase2AndPhase5(unittest.TestCase):
         self.assertEqual(b3.predict(te_v).probs.shape, (60, 3))
 
     @unittest.skipUnless(HAS_TORCH, "PyTorch not installed locally; runs on Kaggle/Colab T4")
+    def test_torch_inline_ds9_ood_artifact_saving(self) -> None:
+        from phases.phase_3_batch1_core_ds1_ds4.run_dataset import _save_ds9_ood_artifact
+        from src.data.loaders import load_luma_ood_views
+        from src.models.baselines.late_fusion import B1LateFusion
+        from src.models.baselines.mlp_backbone import MLPConfig
+
+        (tr_v, tr_y), (vt_v, vt_y), _, (te_v, te_y) = _make_synthetic_multiview()
+        ood_raw = [v[:25].copy() for v in te_v]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            np.savez_compressed(
+                str(tmp_dir / "luma_ood_frozen.npz"),
+                y=np.zeros(25, dtype=np.int64),
+                view_0=ood_raw[0],
+                view_1=ood_raw[1],
+                view_2=ood_raw[2],
+            )
+            loaded_ood, _ = load_luma_ood_views(tmp_dir)
+            tr_s, eval_s, _ = fit_transform_splits(tr_v, {"val_tune": vt_v, "test": te_v, "ood": loaded_ood}, mode="StandardScaler")
+            fast_cfg = MLPConfig(hidden_layers=1, hidden_width=16, dropout=0.1, max_epochs=4, batch_size=32, patience=2)
+            b1 = B1LateFusion(n_classes=3, cfg=fast_cfg, seed=0).fit(tr_s, tr_y, eval_s["val_tune"], vt_y)
+            o_id = b1.predict(eval_s["test"], per_view_temp=False)
+            o_ood = b1.predict(eval_s["ood"], per_view_temp=False)
+            is_ood = np.concatenate([np.zeros(len(te_y), dtype=bool), np.ones(25, dtype=bool)])
+            y_dummy = np.concatenate([te_y, np.zeros(25, dtype=np.int64)])
+            _save_ds9_ood_artifact(
+                raw_logs_dir=tmp_dir / "raw_logs",
+                method="B1",
+                arm="equal_budget",
+                split_seed=42,
+                train_seed=0,
+                y_id=te_y,
+                y_dummy=y_dummy,
+                is_ood=is_ood,
+                probs_id=o_id.probs,
+                probs_ood=o_ood.probs,
+                unc_id=o_id.uncertainty,
+                unc_ood=o_ood.uncertainty,
+                coverage_target=0.80,
+                git_commit="test",
+                runtime_sec=0.1,
+            )
+            jp = tmp_dir / "raw_logs" / "DS9" / "B1" / "equal_budget" / "split_42_seed_0" / "ds9_ood.json"
+            summary = validate_run_artifacts(jp, jp.with_suffix(".npz"))
+            self.assertIn("ood_auroc", summary["metrics"])
+
+    @unittest.skipUnless(HAS_TORCH, "PyTorch not installed locally; runs on Kaggle/Colab T4")
     def test_torch_all_5_evidential_models(self) -> None:
         from src.models.evidential.common import EvidentialConfig
         from src.models.evidential.models import EvidentialTrainer, get_authors_default_config
@@ -287,6 +334,12 @@ class TestPhase2AndPhase5(unittest.TestCase):
                             exploratory={"probe_1": {"rho_scale": 1.2}} if m == "TMC" else {},
                         )
                         validate_run_artifacts(jp, npzp)
+
+            # Non-run metadata JSONs (Optuna tuning cache + Probe 3 summary) must be skipped by --strict
+            (raw_dir / "DS6" / "tuning").mkdir(parents=True, exist_ok=True)
+            (raw_dir / "DS6" / "tuning" / "TMC_best_params.json").write_text('{"best_params": {}}', encoding="utf-8")
+            (raw_dir / "DS1").mkdir(parents=True, exist_ok=True)
+            (raw_dir / "DS1" / "probe3_split_42_seed_0.json").write_text('{"exploratory": true}', encoding="utf-8")
 
             phase5_dir = EXP_ROOT / "phases" / "phase_5_statistical_synthesis"
             res_agg = subprocess.run(

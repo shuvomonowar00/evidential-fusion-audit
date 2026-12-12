@@ -9,7 +9,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, TensorDataset
 
 from src.models.evidential.common import (
     EvidentialConfig,
@@ -459,8 +458,9 @@ class EvidentialTrainer:
 
             scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=_lr_lambda)
 
-        tensors = [torch.tensor(v, dtype=torch.float32) for v in train_views] + [torch.tensor(train_y, dtype=torch.long)]
-        loader = DataLoader(TensorDataset(*tensors), batch_size=self.cfg.batch_size, shuffle=True, generator=gen)
+        n_train = int(train_y.shape[0])
+        train_x_t = [torch.tensor(v, dtype=torch.float32, device=self.device) for v in train_views]
+        train_y_t = torch.tensor(train_y, dtype=torch.long, device=self.device)
 
         val_tensors = [torch.tensor(v, dtype=torch.float32, device=self.device) for v in val_tune_views]
         val_y_np = np.asarray(val_tune_y, dtype=np.int64)
@@ -481,9 +481,11 @@ class EvidentialTrainer:
                 self.net.router_temperature = max(float(temp), 1e-6)
 
             self.net.train()
-            for batch in loader:
-                bx = [t.to(self.device) for t in batch[:-1]]
-                by = batch[-1].to(self.device)
+            perm = torch.randperm(n_train, generator=gen).to(self.device)
+            for start in range(0, n_train, self.cfg.batch_size):
+                idx = perm[start : start + self.cfg.batch_size]
+                bx = [t[idx] for t in train_x_t]
+                by = train_y_t[idx]
                 optimizer.zero_grad()
                 loss, _ = self.net.compute_loss(bx, by, epoch)
                 loss.backward()
@@ -514,6 +516,7 @@ class EvidentialTrainer:
         if self.cfg.patience > 0:
             self.net.load_state_dict({k: v.to(self.device) for k, v in best_state.items()})
         self.net.eval()
+        del train_x_t, train_y_t, val_tensors
         self.history = {"val_nll": val_nlls, "best_val_nll": [min(val_nlls) if val_nlls else float("nan")]}
         return self
 

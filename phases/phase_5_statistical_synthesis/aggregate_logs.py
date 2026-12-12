@@ -31,7 +31,14 @@ def aggregate_raw_logs(raw_dir: Path, out_dir: Path) -> tuple[pd.DataFrame, dict
     errors: list[dict[str, str]] = []
 
     for jp in json_files:
-        if jp.name.startswith("phase0_") or jp.name.endswith("_manifest.json"):
+        if (
+            jp.name.startswith("phase0_")
+            or jp.name.endswith("_manifest.json")
+            or jp.name.endswith("_best_params.json")
+            or jp.name.startswith("probe3_")
+            or jp.name.startswith("probe4_")
+            or jp.parent.name == "tuning"
+        ):
             continue
         npz_path = jp.with_suffix(".npz")
         try:

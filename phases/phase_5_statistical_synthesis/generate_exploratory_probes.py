@@ -28,7 +28,12 @@ def collect_exploratory_diagnostics(raw_dir: Path) -> dict[str, Any]:
     """Collect exploratory Liu 2D and Probe 1-4 summaries from validated run JSONs."""
     records: list[dict[str, Any]] = []
     for jp in sorted(raw_dir.rglob("*.json")):
-        if jp.name.startswith("phase0_") or jp.name.endswith("_manifest.json"):
+        if (
+            jp.name.startswith("phase0_")
+            or jp.name.endswith("_manifest.json")
+            or jp.name.endswith("_best_params.json")
+            or jp.parent.name == "tuning"
+        ):
             continue
         with jp.open("r", encoding="utf-8") as fh:
             data = json.load(fh)
